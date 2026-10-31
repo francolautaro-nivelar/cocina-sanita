@@ -74,6 +74,9 @@ export default async function AdminPedidosPage({
                       {order.customer_name}
                     </p>
                     <p className="text-sm text-brand-green-dark/60">{order.phone}</p>
+                    {order.customer_email && (
+                      <p className="text-sm text-brand-green-dark/60">{order.customer_email}</p>
+                    )}
                   </div>
                   <div className="flex items-start gap-2">
                     <div className="text-right">

@@ -1,12 +1,15 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
-import { sendNewOrderEmail } from "@/lib/email";
+import { sendNewOrderEmail, sendOrderConfirmationEmail } from "@/lib/email";
 import type { DeliveryMethod, OrderItem } from "@/lib/types";
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export async function submitOrder(input: {
   customerName: string;
   phone: string;
+  email: string;
   deliveryMethod: DeliveryMethod;
   addressRef?: string;
   notes?: string;
@@ -14,8 +17,17 @@ export async function submitOrder(input: {
   total: number;
   cartSessionId?: string;
 }) {
-  if (!input.customerName.trim() || !input.phone.trim() || input.items.length === 0) {
+  if (
+    !input.customerName.trim() ||
+    !input.phone.trim() ||
+    !input.email.trim() ||
+    input.items.length === 0
+  ) {
     return { ok: false as const, error: "Faltan datos del pedido." };
+  }
+
+  if (!EMAIL_RE.test(input.email.trim())) {
+    return { ok: false as const, error: "El mail no parece válido." };
   }
 
   if (input.deliveryMethod === "envio" && !input.addressRef?.trim()) {
@@ -34,6 +46,7 @@ export async function submitOrder(input: {
     id: orderId,
     customer_name: input.customerName.trim(),
     phone: input.phone.trim(),
+    customer_email: input.email.trim(),
     delivery_method: input.deliveryMethod,
     address_ref: input.addressRef?.trim() || null,
     notes: input.notes?.trim() || null,
@@ -55,13 +68,22 @@ export async function submitOrder(input: {
     });
   }
 
-  // El mail es un aviso secundario: si falla, el pedido ya quedó guardado igual.
+  // Los mails son un aviso secundario: si fallan, el pedido ya quedó guardado igual.
   await sendNewOrderEmail({
     customerName: input.customerName.trim(),
     phone: input.phone.trim(),
     deliveryMethod: input.deliveryMethod,
     addressRef: input.addressRef?.trim() || undefined,
     notes: input.notes?.trim() || undefined,
+    items: input.items,
+    total: input.total,
+  });
+
+  await sendOrderConfirmationEmail({
+    customerEmail: input.email.trim(),
+    customerName: input.customerName.trim(),
+    deliveryMethod: input.deliveryMethod,
+    addressRef: input.addressRef?.trim() || undefined,
     items: input.items,
     total: input.total,
   });

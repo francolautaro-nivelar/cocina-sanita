@@ -44,6 +44,7 @@ export type Order = {
   id: string;
   customer_name: string;
   phone: string;
+  customer_email: string | null;
   delivery_method: DeliveryMethod;
   address_ref: string | null;
   notes: string | null;
@@ -80,6 +81,7 @@ export type CartSession = {
   total: number;
   customer_name: string | null;
   customer_phone: string | null;
+  customer_email: string | null;
   delivery_method: DeliveryMethod | null;
   address_ref: string | null;
   status: CartSessionStatus;

@@ -19,9 +19,10 @@ export default function PrivacidadPage() {
       <div className="mt-8 space-y-6 text-brand-green-dark/80">
         <Section title="Qué datos recolectamos">
           <p>
-            Cuando hacés un pedido te pedimos nombre, celular y, si elegís envío,
-            una dirección o zona de referencia. Estos datos se guardan junto al
-            detalle de tu pedido para poder contactarte y coordinar la entrega.
+            Cuando hacés un pedido te pedimos nombre, celular, mail y, si elegís
+            envío, una dirección o zona de referencia. Estos datos se guardan
+            junto al detalle de tu pedido para poder contactarte, coordinar la
+            entrega y mandarte por mail el comprobante de lo que pediste.
           </p>
           <p>
             No procesamos pagos en el sitio: el pago se coordina directamente con
@@ -37,8 +38,9 @@ export default function PrivacidadPage() {
             anónimo (no con tu nombre), a medida que lo armás — así, si empezás un
             pedido y no llegás a confirmarlo, podemos contactarte para ofrecerte
             una mano a cerrarlo, igual que haríamos si te vemos en el local. Si
-            llegaste a escribir tu nombre o celular en el formulario de checkout,
-            esos datos también quedan guardados aunque no confirmes el pedido.
+            llegaste a escribir tu nombre, celular o mail en el formulario de
+            checkout, esos datos también quedan guardados aunque no confirmes
+            el pedido.
           </p>
           <p>
             Además, registramos de forma anónima qué productos se ven y se

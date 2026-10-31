@@ -70,3 +70,59 @@ export async function sendNewOrderEmail(order: {
     console.error("sendNewOrderEmail", err);
   }
 }
+
+// Comprobante que recibe el cliente apenas confirma su pedido — no es el
+// aviso de pago (eso se sigue coordinando por WhatsApp), solo el detalle de
+// lo que pidió para que le quede guardado.
+export async function sendOrderConfirmationEmail(order: {
+  customerEmail: string;
+  customerName: string;
+  deliveryMethod: DeliveryMethod;
+  addressRef?: string;
+  items: OrderItem[];
+  total: number;
+}) {
+  if (!RESEND_API_KEY) {
+    console.warn(
+      "Email no configurado (falta RESEND_API_KEY en .env.local) — se omite el comprobante al cliente."
+    );
+    return;
+  }
+
+  const itemsHtml = order.items
+    .map(
+      (item) =>
+        `<li>${item.quantity}x ${item.name}${
+          item.unit_label ? ` (${item.unit_label})` : ""
+        } — ${formatPrice(item.price * item.quantity)}</li>`
+    )
+    .join("");
+
+  const html = `
+    <div style="font-family: sans-serif; color: #1f3320;">
+      <h2 style="color: #2e4a2e;">¡Gracias por tu pedido, ${order.customerName}! 🥑</h2>
+      <p>Así quedó registrado en Cocina Sanita:</p>
+      <ul>${itemsHtml}</ul>
+      <p><strong>Total: ${formatPrice(order.total)}</strong></p>
+      <p>Entrega: ${order.deliveryMethod === "retiro" ? "Retiro" : "Envío a coordinar"}${
+        order.addressRef ? ` — ${order.addressRef}` : ""
+      }</p>
+      <p style="margin-top: 16px;">
+        Te vamos a contactar por WhatsApp para coordinar el pago y la entrega.
+      </p>
+    </div>
+  `;
+
+  try {
+    const resend = new Resend(RESEND_API_KEY);
+    const { error } = await resend.emails.send({
+      from: EMAIL_FROM,
+      to: order.customerEmail,
+      subject: `Tu pedido en Cocina Sanita — ${formatPrice(order.total)}`,
+      html,
+    });
+    if (error) console.error("sendOrderConfirmationEmail", error);
+  } catch (err) {
+    console.error("sendOrderConfirmationEmail", err);
+  }
+}

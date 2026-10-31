@@ -13,6 +13,7 @@ export type CartSessionPatch = {
   total?: number;
   customerName?: string;
   customerPhone?: string;
+  customerEmail?: string;
   deliveryMethod?: DeliveryMethod;
   addressRef?: string;
 };
@@ -48,6 +49,7 @@ export function syncCartSession(patch: CartSessionPatch) {
         p_customer_phone: patch.customerPhone?.trim() || null,
         p_delivery_method: patch.deliveryMethod ?? null,
         p_address_ref: patch.addressRef?.trim() || null,
+        p_customer_email: patch.customerEmail?.trim() || null,
       })
       .then(() => {});
   }, 800);

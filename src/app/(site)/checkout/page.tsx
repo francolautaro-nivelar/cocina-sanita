@@ -23,6 +23,7 @@ export default function CheckoutPage() {
 
   const [customerName, setCustomerName] = useState("");
   const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
   const [deliveryMethod, setDeliveryMethod] = useState<DeliveryMethod>("retiro");
   const [addressRef, setAddressRef] = useState("");
   const [notes, setNotes] = useState("");
@@ -31,15 +32,16 @@ export default function CheckoutPage() {
   const [confirmedOrder, setConfirmedOrder] = useState<ConfirmedOrder | null>(null);
 
   useEffect(() => {
-    if (!customerName.trim() && !phone.trim()) return;
+    if (!customerName.trim() && !phone.trim() && !email.trim()) return;
     syncCartSession({
       customerName,
       customerPhone: phone,
+      customerEmail: email,
       deliveryMethod,
       addressRef: deliveryMethod === "envio" ? addressRef : "",
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [customerName, phone, deliveryMethod, addressRef]);
+  }, [customerName, phone, email, deliveryMethod, addressRef]);
 
   if (confirmedOrder) {
     return (
@@ -109,6 +111,7 @@ export default function CheckoutPage() {
     const result = await submitOrder({
       customerName,
       phone,
+      email,
       deliveryMethod,
       addressRef: deliveryMethod === "envio" ? addressRef : undefined,
       notes,
@@ -176,6 +179,17 @@ export default function CheckoutPage() {
             onChange={(e) => setPhone(e.target.value)}
             className="input"
             placeholder="Ej: 221 555-5555"
+          />
+        </Field>
+
+        <Field label="Mail *">
+          <input
+            required
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="input"
+            placeholder="tu@mail.com"
           />
         </Field>
 
