@@ -1,7 +1,8 @@
-import { MessageCircle } from "lucide-react";
+import { Mail, MessageCircle } from "lucide-react";
 import { getAbandonedCarts } from "@/lib/admin-queries";
 import { formatPrice } from "@/lib/format";
 import { buildCartRecoveryLink } from "@/lib/whatsapp";
+import { buildCartRecoveryMailtoLink } from "@/lib/mailto";
 
 function timeAgo(iso: string) {
   const diffMs = Date.now() - new Date(iso).getTime();
@@ -22,8 +23,8 @@ export default async function AdminCarritosAbandonadosPage() {
       </h1>
       <p className="mb-6 text-sm text-brand-green-dark/60">
         Carritos con productos cargados hace más de una hora que no se convirtieron en
-        pedido. Si la persona llegó a escribir su nombre y celular en el checkout,
-        aparece acá aunque no haya confirmado.
+        pedido. Si la persona llegó a escribir su nombre, celular o mail en el
+        checkout, aparece acá aunque no haya confirmado.
       </p>
 
       {carts.length === 0 ? (
@@ -47,6 +48,9 @@ export default async function AdminCarritosAbandonadosPage() {
                       </span>
                     )}
                   </p>
+                  {cart.customer_email && (
+                    <p className="text-sm text-brand-green-dark/60">{cart.customer_email}</p>
+                  )}
                   <p className="text-xs text-brand-green-dark/50">
                     Actualizado {timeAgo(cart.updated_at)}
                   </p>
@@ -68,21 +72,36 @@ export default async function AdminCarritosAbandonadosPage() {
                 ))}
               </ul>
 
-              {cart.customer_phone && (
-                <a
-                  href={buildCartRecoveryLink({
-                    phone: cart.customer_phone,
-                    customerName: cart.customer_name,
-                    items: cart.items,
-                    total: cart.total,
-                  })}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-3 inline-flex items-center gap-1 rounded-full bg-brand-sage/20 px-3 py-1 text-xs font-semibold text-brand-green-dark hover:bg-brand-sage/40"
-                >
-                  <MessageCircle size={14} /> Escribir por WhatsApp
-                </a>
-              )}
+              <div className="mt-3 flex flex-wrap gap-2">
+                {cart.customer_phone && (
+                  <a
+                    href={buildCartRecoveryLink({
+                      phone: cart.customer_phone,
+                      customerName: cart.customer_name,
+                      items: cart.items,
+                      total: cart.total,
+                    })}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 rounded-full bg-brand-sage/20 px-3 py-1 text-xs font-semibold text-brand-green-dark hover:bg-brand-sage/40"
+                  >
+                    <MessageCircle size={14} /> Escribir por WhatsApp
+                  </a>
+                )}
+                {cart.customer_email && (
+                  <a
+                    href={buildCartRecoveryMailtoLink({
+                      email: cart.customer_email,
+                      customerName: cart.customer_name,
+                      items: cart.items,
+                      total: cart.total,
+                    })}
+                    className="inline-flex items-center gap-1 rounded-full bg-brand-cream/50 px-3 py-1 text-xs font-semibold text-brand-green-dark hover:bg-brand-cream"
+                  >
+                    <Mail size={14} /> Escribir por mail
+                  </a>
+                )}
+              </div>
             </div>
           ))}
         </div>
