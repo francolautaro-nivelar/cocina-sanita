@@ -16,6 +16,12 @@ const nextConfig: NextConfig = {
         pathname: "/storage/v1/object/public/**",
       },
     ],
+    // Vercel re-optimiza cada combinación (foto x ancho x calidad) y cobra por
+    // eso aparte — con el plan gratis esa cuota se agotó y las fotos nuevas
+    // (ej. Tequeños) empezaron a devolver 402 en vez de la imagen. Las fotos
+    // de Supabase Storage ya salen en buen tamaño/peso, así que no hace falta
+    // ese paso: se sirven directo, sin pasar por el optimizador de Vercel.
+    unoptimized: true,
   },
 };
 
