@@ -37,7 +37,42 @@ export async function submitOrder(input: {
     };
   }
 
+  if (input.items.some((item) => !Number.isInteger(item.quantity) || item.quantity < 1)) {
+    return { ok: false as const, error: "Cantidad de producto inválida." };
+  }
+
   const supabase = await createClient();
+
+  // El precio y el total vienen del carrito en el navegador: no son dato de
+  // confianza. Se recalculan acá contra el precio real en "products" antes de
+  // guardar, para que nadie pueda armar un pedido con precios inventados.
+  const productIds = [...new Set(input.items.map((item) => item.product_id))];
+  const { data: products, error: productsError } = await supabase
+    .from("products")
+    .select("id, price")
+    .in("id", productIds);
+
+  if (productsError) {
+    console.error("submitOrder: products lookup", productsError);
+    return { ok: false as const, error: "No pudimos registrar el pedido. Probá de nuevo." };
+  }
+
+  const priceById = new Map((products ?? []).map((p) => [p.id, p.price]));
+  const verifiedItems: OrderItem[] = [];
+  let total = 0;
+
+  for (const item of input.items) {
+    const realPrice = priceById.get(item.product_id);
+    if (realPrice == null) {
+      return {
+        ok: false as const,
+        error: `"${item.name}" ya no está disponible. Actualizá el carrito e intentá de nuevo.`,
+      };
+    }
+    verifiedItems.push({ ...item, price: realPrice });
+    total += realPrice * item.quantity;
+  }
+
   // El id se genera acá en vez de leerlo con un .select() después del insert:
   // por RLS el visitante anónimo puede crear pedidos pero no leerlos, y el
   // RETURNING del select hace fallar el insert completo (Postgres 42501).
@@ -50,8 +85,8 @@ export async function submitOrder(input: {
     delivery_method: input.deliveryMethod,
     address_ref: input.addressRef?.trim() || null,
     notes: input.notes?.trim() || null,
-    items: input.items,
-    total: input.total,
+    items: verifiedItems,
+    total,
   });
 
   if (error) {
@@ -75,8 +110,8 @@ export async function submitOrder(input: {
     deliveryMethod: input.deliveryMethod,
     addressRef: input.addressRef?.trim() || undefined,
     notes: input.notes?.trim() || undefined,
-    items: input.items,
-    total: input.total,
+    items: verifiedItems,
+    total,
   });
 
   await sendOrderConfirmationEmail({
@@ -84,8 +119,8 @@ export async function submitOrder(input: {
     customerName: input.customerName.trim(),
     deliveryMethod: input.deliveryMethod,
     addressRef: input.addressRef?.trim() || undefined,
-    items: input.items,
-    total: input.total,
+    items: verifiedItems,
+    total,
   });
 
   return { ok: true as const };

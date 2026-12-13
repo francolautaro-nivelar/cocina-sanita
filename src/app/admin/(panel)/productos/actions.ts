@@ -11,6 +11,56 @@ function revalidateStorefront() {
   revalidatePath("/");
 }
 
+const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+
+// El bucket de fotos es público y se sirve directo (sin pasar por el
+// optimizador de Next). El nombre y el "type" del archivo los manda el
+// navegador y se pueden falsear, así que en vez de confiar en ellos se mira
+// el contenido real (magic bytes) y se arma el content-type a partir de eso.
+function detectImageType(bytes: Uint8Array): { ext: string; mime: string } | null {
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return { ext: "jpg", mime: "image/jpeg" };
+  }
+  if (
+    bytes.length >= 8 &&
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47 &&
+    bytes[4] === 0x0d &&
+    bytes[5] === 0x0a &&
+    bytes[6] === 0x1a &&
+    bytes[7] === 0x0a
+  ) {
+    return { ext: "png", mime: "image/png" };
+  }
+  if (
+    bytes.length >= 12 &&
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    return { ext: "webp", mime: "image/webp" };
+  }
+  if (
+    bytes.length >= 6 &&
+    bytes[0] === 0x47 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x38 &&
+    (bytes[4] === 0x37 || bytes[4] === 0x39) &&
+    bytes[5] === 0x61
+  ) {
+    return { ext: "gif", mime: "image/gif" };
+  }
+  return null;
+}
+
 async function uploadImageIfPresent(
   supabase: Awaited<ReturnType<typeof createClient>>,
   formData: FormData,
@@ -19,12 +69,21 @@ async function uploadImageIfPresent(
   const file = formData.get("image");
   if (!(file instanceof File) || file.size === 0) return null;
 
-  const ext = file.name.split(".").pop() || "jpg";
-  const path = `${slug}-${Date.now()}.${ext}`;
+  if (file.size > MAX_IMAGE_BYTES) {
+    throw new Error("La foto pesa demasiado (máximo 8MB).");
+  }
+
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const detected = detectImageType(bytes);
+  if (!detected) {
+    throw new Error("El archivo no es una imagen válida (admite JPG, PNG, WEBP o GIF).");
+  }
+
+  const path = `${slug}-${Date.now()}.${detected.ext}`;
 
   const { error } = await supabase.storage
     .from("product-images")
-    .upload(path, file, { upsert: true, contentType: file.type });
+    .upload(path, bytes, { upsert: true, contentType: detected.mime });
 
   if (error) {
     throw new Error(`No se pudo subir la foto: ${error.message}`);
