@@ -34,6 +34,27 @@ async function uploadImageIfPresent(
   return data.publicUrl;
 }
 
+// Varios productos comparten nombre a propósito (ej. "Almendras" en 500g y en
+// 1kg) con slugs distintos cargados a mano. Si al editar o crear uno el slug
+// se recalcula igual al de su gemelo, el unique constraint de "products"
+// rechaza el guardado entero (también la foto nueva) con un error de Postgres
+// que termina mostrándosele a Carla como un error genérico ilegible. En vez de
+// fallar, se desambigua solo agregando "-2", "-3", etc.
+async function ensureUniqueSlug(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  baseSlug: string,
+  excludeId?: string
+) {
+  let candidate = baseSlug;
+  for (let suffix = 2; ; suffix++) {
+    let query = supabase.from("products").select("id").eq("slug", candidate).limit(1);
+    if (excludeId) query = query.neq("id", excludeId);
+    const { data } = await query;
+    if (!data || data.length === 0) return candidate;
+    candidate = `${baseSlug}-${suffix}`;
+  }
+}
+
 function readProductFields(formData: FormData) {
   const name = String(formData.get("name") || "").trim();
   const categoryId = String(formData.get("category_id") || "");
@@ -54,12 +75,13 @@ function readProductFields(formData: FormData) {
 export async function createProduct(formData: FormData) {
   const supabase = await createClient();
   const fields = readProductFields(formData);
-  const imageUrl = await uploadImageIfPresent(supabase, formData, fields.slug);
+  const slug = await ensureUniqueSlug(supabase, fields.slug);
+  const imageUrl = await uploadImageIfPresent(supabase, formData, slug);
 
   const { error } = await supabase.from("products").insert({
     category_id: fields.categoryId,
     name: fields.name,
-    slug: fields.slug,
+    slug,
     description: fields.description,
     price: fields.price,
     unit_label: fields.unitLabel,
@@ -81,12 +103,13 @@ export async function createProduct(formData: FormData) {
 export async function updateProduct(productId: string, formData: FormData) {
   const supabase = await createClient();
   const fields = readProductFields(formData);
-  const newImageUrl = await uploadImageIfPresent(supabase, formData, fields.slug);
+  const slug = await ensureUniqueSlug(supabase, fields.slug, productId);
+  const newImageUrl = await uploadImageIfPresent(supabase, formData, slug);
 
   const update: Record<string, unknown> = {
     category_id: fields.categoryId,
     name: fields.name,
-    slug: fields.slug,
+    slug,
     description: fields.description,
     price: fields.price,
     unit_label: fields.unitLabel,
