@@ -54,6 +54,9 @@ export default function ProductCard({ group }: { group: ProductGroup }) {
           {!hasVariants && product.unit_label && (
             <p className="text-xs text-brand-green-dark/60">{product.unit_label}</p>
           )}
+          {product.description && (
+            <p className="line-clamp-2 text-xs text-brand-green-dark/70">{product.description}</p>
+          )}
         </div>
 
         {hasVariants && (
